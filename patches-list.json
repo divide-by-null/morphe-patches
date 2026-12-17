@@ -1,0 +1,29 @@
+{
+  "version": "1.0.0",
+  "patches": [
+    {
+      "name": "mattermost-russian-trusted-ca-patch",
+      "description": "Доверие цепочке Russian Trusted Root CA в Mattermost.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.mattermost.rnbeta",
+          "name": "Mattermost",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#FF1D3B",
+          "signatures": [],
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2.47.0",
+              "versionCodes": null,
+              "experimentalVersion": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

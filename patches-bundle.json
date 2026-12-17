@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-12-17T19:10:00+03:00",
+  "description": "Доверие цепочке Russian Trusted Root CA в Mattermost",
+  "download_url": "https://github.com/divide-by-null/morphe-patches/releases/download/mattermost-gosuslugi-trust-1.0.0/mattermost-gosuslugi-trust-1.0.0.mpp",
+  "signature_download_url": "",
+  "version": "1.0.0",
+  "public_key": "XeHUBxf3Gw+DzGKWKd6out2perllifH1VA+ra2NROwA="
+}
