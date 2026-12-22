@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-12-22T07:43:10+03:00",
+  "created_at": "2026-12-22T13:30:50+03:00",
   "description": "Доверие цепочке Russian Trusted Root CA в Mattermost",
-  "download_url": "https://github.com/divide-by-null/morphe-patches/releases/download/v1.0.13/morphe-patches-1.0.13.mpp",
+  "download_url": "https://github.com/divide-by-null/morphe-patches/releases/download/v1.0.14/morphe-patches-1.0.14.mpp",
   "signature_download_url": "",
-  "version": "1.0.13",
+  "version": "1.0.14",
   "public_key": "XeHUBxf3Gw+DzGKWKd6out2perllifH1VA+ra2NROwA="
 }
