@@ -36,9 +36,6 @@ jobs:
           [ "${SIZE:-0}" -gt 10000 ] || { echo 'mpp так и не собрался'; exit 1; }
           unzip -l "$MPP" | head -12
 
-      - name: Regenerate patches-list.json
-        run: ./gradlew generatePatchesList --no-daemon
-
       - name: Update bundle metadata
         run: python3 scripts/update-bundle.py "${GITHUB_REF_NAME}"
 
