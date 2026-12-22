@@ -10,7 +10,7 @@ import java.io.File
 fun main(args: Array<String>) = runBlocking {
     val apk = File(args[0])
     val out = args.getOrElse(1) { "patched.apk" }
-    val mpp = File("patches/build/libs/patches-1.0.0.mpp")
+    val mpp = File(args.getOrElse(2) { "patches/build/libs/patches-1.0.11.mpp" })
     val patches = loadPatchesFromJar(setOf(mpp))
     println("Загружено патчей: ${patches.size}")
     patches.forEach { println(" - ${it.name}") }
