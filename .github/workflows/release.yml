@@ -28,7 +28,7 @@ jobs:
           ./gradlew :patches:classes --no-daemon
           ./gradlew buildAndroid --no-daemon
           MPP=$(find . -name 'patches-*.mpp' -not -path './.git/*' | head -1)
-          [ -n "$MPP" ] || { echo 'mpp не найден'; find patches/build -type f | head -20; exit 1; }
+          [ -n "$MPP" ] || { echo 'mpp не найден локально, ищу по ФС:'; find / -name 'patches-*.mpp' 2>/dev/null | head -3; ls -laR patches/build/libs 2>&1; exit 1; }
           SIZE=$(wc -c < "$MPP" | tr -d ' ')
           echo "mpp: $MPP ($SIZE байт)"
           [ "$SIZE" -gt 10000 ] || { echo "mpp подозрительно мал — сборка сломана"; exit 1; }
