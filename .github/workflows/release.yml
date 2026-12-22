@@ -23,7 +23,12 @@ jobs:
       - name: Build & sign patches bundle
         env:
           MORPHE_SIGNING_KEY: ${{ secrets.MORPHE_SIGNING_KEY }}
-        run: ./gradlew buildAndroid --no-daemon
+        run: |
+          ./gradlew buildAndroid --no-daemon
+          echo '=== classes ==='
+          find patches/build/classes -name '*.class' | head -10
+          echo '=== jar contents ==='
+          unzip -l patches/build/libs/patches-*.mpp | head -15
 
       - name: Regenerate patches-list.json
         run: ./gradlew generatePatchesList --no-daemon
