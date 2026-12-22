@@ -12,3 +12,7 @@ local.properties
 .gradle/
 # IDE
 .idea/
+
+# macOS / логи
+.DS_Store
+*.log
