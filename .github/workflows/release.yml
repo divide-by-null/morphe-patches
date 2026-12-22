@@ -24,11 +24,14 @@ jobs:
         env:
           MORPHE_SIGNING_KEY: ${{ secrets.MORPHE_SIGNING_KEY }}
         run: |
+          # Жёсткий порядок: compileKotlin завершён до jar (в CI была гонка — пустой mpp)
+          ./gradlew :patches:classes --no-daemon
           ./gradlew buildAndroid --no-daemon
-          echo '=== classes ==='
-          find patches/build/classes -name '*.class' | head -10
-          echo '=== jar contents ==='
-          unzip -l patches/build/libs/patches-*.mpp | head -15
+          MPP=$(find patches/build/libs -name 'patches-*.mpp' | head -1)
+          SIZE=$(stat -c%s "$MPP" 2>/dev/null || stat -f%z "$MPP")
+          echo "mpp: $MPP ($SIZE байт)"
+          [ "$SIZE" -gt 10000 ] || { echo "mpp подозрительно мал — сборка сломана"; exit 1; }
+          unzip -l "$MPP" | head -12
 
       - name: Regenerate patches-list.json
         run: ./gradlew generatePatchesList --no-daemon
@@ -50,7 +53,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           VERSION="${TAG#v}"
-          MPP=$(ls patches/build/libs/patches-*.mpp | head -1)
+          MPP=$(find patches/build/libs -name 'patches-*.mpp' | head -1)
           cp "$MPP" "morphe-patches-${VERSION}.mpp"
           gh release create "$TAG" "morphe-patches-${VERSION}.mpp" \
             --title "$TAG" \
