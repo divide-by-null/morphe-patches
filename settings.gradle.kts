@@ -11,7 +11,7 @@ plugins {
     id("software.morphe.patches") version "2.3.1"
 }
 
-include(":patches", ":patches-driver")
+include(":patches")
 
 configure<app.morphe.patches.gradle.SettingsExtension> {
     extensions {
