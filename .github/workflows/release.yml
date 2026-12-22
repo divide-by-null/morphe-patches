@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+jobs:
+  release:
+    name: Build, sign & release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build & sign patches bundle
+        env:
+          MORPHE_SIGNING_KEY: ${{ secrets.MORPHE_SIGNING_KEY }}
+        run: ./gradlew buildAndroid --no-daemon
+
+      - name: Regenerate patches-list.json
+        run: ./gradlew generatePatchesList --no-daemon
+
+      - name: Update bundle metadata
+        run: python3 scripts/update-bundle.py "${GITHUB_REF_NAME}"
+
+      - name: Commit metadata to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add patches-bundle.json patches-list.json morphe-signing.pub 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "chore: release metadata ${GITHUB_REF_NAME} [skip ci]"
+          git push origin HEAD:main
+
+      - name: Rename asset & create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          MPP=$(ls patches/build/libs/patches-*.mpp | head -1)
+          cp "$MPP" "morphe-patches-${VERSION}.mpp"
+          gh release create "$TAG" "morphe-patches-${VERSION}.mpp" \
+            --title "$TAG" \
+            --notes "Morphe patches bundle ${VERSION}"
+
+      - name: Verify signature
+        run: |
+          pip install cryptography -q
+          python3 - <<'EOF'
+          import base64, hashlib, glob
+          from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+          f = sorted(glob.glob('patches/build/libs/patches-*.mpp'))[-1]
+          data = open(f, 'rb').read()
+          i = data.rfind(b'PK\x05\x06')
+          magic, pub, sig = data[i+22:].decode().split(' ')
+          body = data[:i+20] + b'\x00\x00'
+          Ed25519PublicKey.from_public_bytes(base64.b64decode(pub)).verify(
+              base64.b64decode(sig), b'MorpheSig1' + hashlib.sha256(body).digest())
+          print(f'{f}: подпись валидна, ключ {pub[:16]}...')
+          EOF

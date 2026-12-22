@@ -134,3 +134,9 @@ node_modules/
 local.properties
 .DS_Store
 signing-ed25519-private-key.b64
+
+# артефакты сборки
+morphe-temporary-files/
+local.properties
+build/
+patches/build/

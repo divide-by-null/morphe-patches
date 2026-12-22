@@ -1,0 +1,20 @@
+rootProject.name = "morphe-patches"
+
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+    }
+}
+
+plugins {
+    id("software.morphe.patches") version "2.3.1"
+}
+
+include(":patches", ":patches-driver")
+
+configure<app.morphe.patches.gradle.SettingsExtension> {
+    extensions {
+        proguardFiles(rootProject.projectDir.resolve("extensions/proguard-rules.pro").toString())
+    }
+}
