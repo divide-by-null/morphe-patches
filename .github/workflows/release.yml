@@ -27,8 +27,8 @@ jobs:
           # Жёсткий порядок: compileKotlin завершён до jar (в CI была гонка — пустой mpp)
           ./gradlew :patches:classes --no-daemon
           ./gradlew buildAndroid --no-daemon
-          MPP=$(find patches/build/libs -name 'patches-*.mpp' | head -1)
-          [ -n "$MPP" ] || { echo 'mpp не найден'; exit 1; }
+          MPP=$(find . -name 'patches-*.mpp' -not -path './.git/*' | head -1)
+          [ -n "$MPP" ] || { echo 'mpp не найден'; find patches/build -type f | head -20; exit 1; }
           SIZE=$(wc -c < "$MPP" | tr -d ' ')
           echo "mpp: $MPP ($SIZE байт)"
           [ "$SIZE" -gt 10000 ] || { echo "mpp подозрительно мал — сборка сломана"; exit 1; }
