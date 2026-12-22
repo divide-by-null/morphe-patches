@@ -10,3 +10,5 @@ local.properties
 # Java
 *.class
 .gradle/
+# IDE
+.idea/
