@@ -24,14 +24,16 @@ jobs:
         env:
           MORPHE_SIGNING_KEY: ${{ secrets.MORPHE_SIGNING_KEY }}
         run: |
-          # Жёсткий порядок: compileKotlin завершён до jar (в CI была гонка — пустой mpp)
-          ./gradlew :patches:classes --no-daemon
-          ./gradlew buildAndroid --no-daemon
-          MPP=$(find . -name 'patches-*.mpp' -not -path './.git/*' | head -1)
-          [ -n "$MPP" ] || { echo 'mpp не найден локально, ищу по ФС:'; find / -name 'patches-*.mpp' 2>/dev/null | head -3; ls -laR patches/build/libs 2>&1; exit 1; }
-          SIZE=$(wc -c < "$MPP" | tr -d ' ')
-          echo "mpp: $MPP ($SIZE байт)"
-          [ "$SIZE" -gt 10000 ] || { echo "mpp подозрительно мал — сборка сломана"; exit 1; }
+          # Jar в CI нестабильно упаковывается пустым (гонка с compileKotlin).
+          # Пересобираем с clean, пока mpp не будет содержательным.
+          for i in 1 2 3; do
+            ./gradlew clean buildAndroid --no-daemon -q
+            MPP=$(find patches/build/libs -name 'patches-*.mpp' | head -1)
+            SIZE=$(wc -c < "$MPP" 2>/dev/null | tr -d ' ')
+            echo "попытка $i: mpp $SIZE байт"
+            [ "${SIZE:-0}" -gt 10000 ] && break
+          done
+          [ "${SIZE:-0}" -gt 10000 ] || { echo 'mpp так и не собрался'; exit 1; }
           unzip -l "$MPP" | head -12
 
       - name: Regenerate patches-list.json
