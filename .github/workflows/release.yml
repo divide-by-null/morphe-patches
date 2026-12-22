@@ -48,6 +48,31 @@ jobs:
           git diff --cached --quiet || git commit -m "chore: release metadata ${GITHUB_REF_NAME} [skip ci]"
           git push origin HEAD:main
 
+      - name: Sign bundle (если плагин не подписал)
+        env:
+          MORPHE_SIGNING_KEY: ${{ secrets.MORPHE_SIGNING_KEY }}
+        run: |
+          python3 - <<'EOF'
+          import base64, hashlib, glob, os
+          f = sorted(glob.glob('patches/build/libs/patches-*.mpp'))[-1]
+          data = open(f, 'rb').read()
+          i = data.rfind(b'PK\x05\x06')
+          comment = data[i+22:]
+          if comment.startswith(b'MorpheSig1 '):
+              print('уже подписан:', comment[:40])
+          else:
+              key = base64.b64decode(os.environ['MORPHE_SIGNING_KEY'].strip())
+              from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+              from cryptography.hazmat.primitives import hashes
+              priv = Ed25519PrivateKey.from_private_bytes(key)
+              pub = priv.public_key().public_bytes_raw()
+              sig = priv.sign(b'MorpheSig1' + hashlib.sha256(data[:i+20] + b'\x00\x00').digest())
+              cm = b'MorpheSig1 ' + base64.b64encode(pub) + b' ' + base64.b64encode(sig)
+              out = data[:i+20] + len(cm).to_bytes(2, 'little') + cm
+              open(f, 'wb').write(out)
+              print('подписан вручную:', cm[:40])
+          EOF
+
       - name: Rename asset & create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
