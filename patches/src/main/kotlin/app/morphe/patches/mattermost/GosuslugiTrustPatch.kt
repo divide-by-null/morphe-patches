@@ -17,20 +17,27 @@ internal val gosuslugiTrustPatch = resourcePatch(
     compatibleWith(COMPATIBILITY_MATTERMOST)
 
     execute {
-        // decode("res/**") стейджит ресурсы и возвращает их пути относительно корня
-        // стейдженного дерева APK — именно оно потом пакуется. Корень ищем по факту:
-        // первый каталог (среди родителей workspace и детей apk/resources), в котором
-        // лежит хотя бы один стейдженный ресурс.
+        // decode("res/**") стейджит ресурсы и возвращает их пути. Конвенция путей зависит
+        // от хоста: CLI-драйвер отдаёт "res/..." относительно package_N, Morphe Manager —
+        // вероятно "package_N/res/..." относительно apk/resources. Корень стейдженного
+        // дерева (= корень document()) ищем BFS-обходом темпа: первый каталог, где
+        // лежит decoded[0] ровно тем путём, что вернул decode.
         val decoded = decode("res/**")
-        val candidates = buildList {
-            fileWorkspace.parentFile?.resolve("apk/resources")?.listFiles()
-                ?.filter { it.isDirectory }?.let(::addAll)
-            add(fileWorkspace)
-            generateSequence(fileWorkspace.parentFile) { it.parentFile }.forEach(::add)
-        }
-        val resourcesRoot = candidates.firstOrNull { dir ->
-            decoded.any { rel -> dir.resolve(rel).exists() }
-        } ?: error("Не найдено стейдженное дерево ресурсов APK (ожидал res/**)")
+        val first = decoded.firstOrNull() ?: error("decode(res/**) вернул пустой список")
+
+        val resourcesRoot = sequenceOf(fileWorkspace.parentFile, fileWorkspace.parentFile?.parentFile)
+            .filterNotNull()
+            .firstNotNullOfOrNull { root ->
+                val queue = ArrayDeque(listOf(root))
+                generateSequence { queue.removeFirstOrNull() }.firstOrNull { dir ->
+                    dir.resolve(first).exists().also { if (!it) dir.listFiles()?.forEach { f -> if (f.isDirectory) queue.add(f) } }
+                }
+            }
+            ?: error(
+                "Не найдено стейдженное дерево ресурсов: decoded[0]=$first, " +
+                    "fileWorkspace=${fileWorkspace.absolutePath}, " +
+                    "содержимое темпа=${fileWorkspace.parentFile?.listFiles()?.joinToString { it.name }}"
+            )
 
         // Имя raw-ресурса и PEM-константа живут в одном месте — рассинхрон невозможен.
         val certs = listOf(
@@ -39,19 +46,20 @@ internal val gosuslugiTrustPatch = resourcePatch(
             "gosuslugi_russian_trusted_sub_ca_2024" to GosuslugiCerts.gosuslugiSubCa2024Pem,
         )
 
-        val rawDir = resourcesRoot.resolve("res/raw").apply { mkdirs() }
+        // Релизный APK может использовать укорочённые имена ресурсов (res/8G.xml) —
+        // сначала стандартный путь среди decoded, потом скан по содержимому.
+        val nscRel = decoded.firstOrNull {
+            it == "res/xml/network_security_config.xml" || it.endsWith("/res/xml/network_security_config.xml")
+        } ?: decoded.firstOrNull { rel ->
+            resourcesRoot.resolve(rel).takeIf { it.exists() && it.extension == "xml" }
+                ?.readText()?.contains("<network-security-config") == true
+        } ?: error("network_security_config не найден среди ${decoded.size} ресурсов")
+
+        // PEM-файлы пишем в тот же корень, что и NSC: префикс вида "package_1/" отбрасываем.
+        val rawDir = resourcesRoot.resolve(nscRel.substringBefore("res/") + "res/raw").apply { mkdirs() }
         certs.forEach { (name, pem) ->
             rawDir.resolve("$name.pem").writeBytes(Base64.getDecoder().decode(pem))
         }
-
-        // Релизный APK может использовать укорочённые имена ресурсов (res/8G.xml) —
-        // сначала стандартный путь, потом скан по содержимому.
-        val nscRel = "res/xml/network_security_config.xml"
-            .takeIf { resourcesRoot.resolve(it).exists() }
-            ?: resourcesRoot.resolve("res").listFiles { _, n -> n.endsWith(".xml") }
-                ?.firstOrNull { it.readText().contains("<network-security-config") }
-                ?.let { "res/${it.name}" }
-            ?: error("network_security_config не найден в ${resourcesRoot.resolve("res")}")
 
         val doc = document(nscRel)
         val anchors = doc.getElementsByTagName("trust-anchors").item(0)
