@@ -2,6 +2,13 @@ package app.morphe.patches.mattermost
 
 /** PEM-цепочка Russian Trusted Root CA (Минцифры) — извлечена из guca.ru/certs. */
 object GosuslugiCerts {
+    /** Имена raw-ресурсов, куда патч кладёт PEM-ы и откуда их читает GosuslugiTrustInjector. */
+    val rawNames = listOf(
+        "gosuslugi_russian_trusted_root_ca",
+        "gosuslugi_russian_trusted_sub_ca",
+        "gosuslugi_russian_trusted_sub_ca_2024",
+    )
+
     val gosuslugiRootCaPem: String =
         "Ci0tLS0tQkVHSU4gQ0VSVElGSUNBVEUtLS0tLQpNSUlGd2pDQ0E2cWdBd0lCQWdJQ0VBQXdEUVlK" +
         "S29aSWh2Y05BUUVMQlFBd2NERUxNQWtHQTFVRUJoTUNVbFV4ClB6QTlCZ05WQkFvTU5sUm9aU0JO" +

@@ -1,6 +1,8 @@
 package app.morphe.patches.mattermost
 
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.util.smali.toInstruction
 import app.morphe.patches.mattermost.shared.Constants.COMPATIBILITY_MATTERMOST
 import java.util.Base64
 
@@ -72,5 +74,25 @@ internal val gosuslugiTrustPatch = resourcePatch(
         }
 
         doc.close() // Записывает изменённый XML обратно в файл.
+
+        // Mattermost строит свой trust-менеджер из AndroidCAStore и игнорирует NSC приложения
+        // (TrustManagerHelper.buildTrustManager в @mattermost/react-native-network-client).
+        // Подменяем вход метода: сразу возврат из инжектора, оригинальное тело — мёртвый код.
+        val tmh = mutableClassDefBy("Lcom/mattermost/networkclient/helpers/TrustManagerHelper;")
+        val tmMethod = tmh.methods.first { it.name == "buildTrustManager" }
+        val tmImpl = tmMethod.implementation ?: error("TrustManagerHelper.buildTrustManager без реализации")
+        tmImpl.addInstruction(0, "invoke-static {}, Lapp/morphe/patches/mattermost/GosuslugiTrustInjector;->buildTrustManager()Ljavax/net/ssl/X509TrustManager;".toInstruction(tmMethod))
+        tmImpl.addInstruction(1, "move-result-object v0".toInstruction(tmMethod))
+        tmImpl.addInstruction(2, "return-object v0".toInstruction(tmMethod))
+
+        // Контекст для загрузки PEM из res/raw: проставляем статическое поле инжектора
+        // в первичном конструкторе NetworkClient (первый параметр — Context).
+        val nc = mutableClassDefBy("Lcom/mattermost/networkclient/NetworkClient;")
+        val ctor = nc.methods.firstOrNull { m ->
+            m.name == "<init>" && m.parameters.size == 4 && m.parameters[0].type == "Landroid/content/Context;"
+        } ?: error("NetworkClient.<init>(Context, ...) не найден")
+        val ctorImpl = ctor.implementation ?: error("конструктор NetworkClient без реализации")
+        val ctxReg = ctorImpl.registerCount - 4 // параметры — последние 4 регистры; Context — первый
+        ctorImpl.addInstruction(0, "sput-object v$ctxReg, Lapp/morphe/patches/mattermost/GosuslugiTrustInjector;->ctx:Ljava/lang/Object;".toInstruction(ctor))
     }
 }
