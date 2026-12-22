@@ -16,3 +16,6 @@ local.properties
 # macOS / логи
 .DS_Store
 *.log
+
+# Локальный верификатор (не для CI)
+patches-driver/
