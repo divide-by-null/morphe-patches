@@ -1,70 +1,68 @@
 package app.morphe.patches.mattermost
 
+import java.io.InputStream
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
-/**
- * Mattermost строит свой trust-менеджер из AndroidCAStore (системные + пользовательские корни)
- * и игнорирует network_security_config приложения — см. TrustManagerHelper.buildTrustManager()
- * в @mattermost/react-native-network-client. Патч подменяет вход buildTrustManager() на этот
- * инжектор: копирует AndroidCAStore в композитный BKS-стор, добавляет сертификаты Минцифры
- * из res/raw и строит менеджер из него.
- *
- * Context проставляется в конструкторе NetworkClient (см. GosuslugiTrustPatch) как Object —
- * методы getResources/getPackageName/getIdentifier вызываются рефлексией, чтобы патч-джар
- * не тянул android.jar в D8-вход (конфликт java.lang.String с bootclasspath).
- */
 object GosuslugiTrustInjector {
 
-    @JvmField
-    var ctx: Any? = null
-
     @JvmStatic
-    fun buildTrustManager(): X509TrustManager = try {
-        val context = ctx ?: return defaultTrustManager()
-        val res = context.javaClass.getMethod("getResources").invoke(context)
-        val pkg = context.javaClass.getMethod("getPackageName").invoke(context) as String
-        val getIdentifier = res.javaClass.getMethod(
-            "getIdentifier", String::class.java, String::class.java, String::class.java
-        )
-        val openRaw = res.javaClass.getMethod("openRawResource", Int::class.javaPrimitiveType)
+    fun buildTrustManager(): X509TrustManager {
+        val app: Any? = try {
+            val at = Class.forName("android.app.ActivityThread")
+            at.getMethod("currentApplication").invoke(null)
+        } catch (_: Throwable) { null }
 
-        val caStore = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
-        val composite = KeyStore.getInstance("BKS").apply { load(null, null) }
+        if (app == null) return defaultTrustManager()
 
-        val aliases = caStore.aliases()
-        while (aliases.hasMoreElements()) {
-            val alias = aliases.nextElement()
-            val cert = caStore.getCertificate(alias) ?: continue
-            composite.setCertificateEntry(alias, cert)
-        }
+        return try {
+            val resources: Any = app.javaClass.getMethod("getResources").invoke(app)
+            val pkg: String = app.javaClass.getMethod("getPackageName").invoke(app) as String
 
-        for (name in GosuslugiCerts.rawNames) {
-            val id = getIdentifier.invoke(res, name, "raw", pkg) as Int
-            if (id == 0) continue
-            openRaw.invoke(res, id).let { stream ->
-                (stream as java.io.InputStream).use { input ->
-                    val cert = CertificateFactory.getInstance("X.509").generateCertificate(input)
-                    composite.setCertificateEntry(name, cert)
-                }
+            val caStore = KeyStore.getInstance("AndroidCAStore")
+            caStore.load(null, null)
+
+            val composite = KeyStore.getInstance("BKS")
+            composite.load(null, null)
+
+            val aliases = caStore.aliases()
+            while (aliases.hasMoreElements()) {
+                val alias = aliases.nextElement() as String
+                val cert = caStore.getCertificate(alias) ?: continue
+                composite.setCertificateEntry(alias, cert)
             }
-        }
 
-        TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-            .apply { init(composite) }
-            .trustManagers
-            .filterIsInstance<X509TrustManager>()
-            .first()
-    } catch (_: Throwable) {
-        defaultTrustManager()
+            val cf = CertificateFactory.getInstance("X.509")
+            val resClass = resources.javaClass
+            val getIdentifier = resClass.getMethod("getIdentifier", String::class.java, String::class.java, String::class.java)
+            val openRaw = resClass.getMethod("openRawResource", Integer.TYPE)
+
+            for (name in GosuslugiCerts.rawNames) {
+                try {
+                    val resIdObj = getIdentifier.invoke(resources, name, "raw", pkg)
+                    val resId = (resIdObj as Number).toInt()
+                    if (resId == 0) continue
+                    val rawStream = openRaw.invoke(resources, resId) as InputStream
+                    val cert = cf.generateCertificate(rawStream)
+                    composite.setCertificateEntry(name, cert)
+                } catch (_: Throwable) {}
+            }
+
+            val alg = TrustManagerFactory.getDefaultAlgorithm()
+            val tmf = TrustManagerFactory.getInstance(alg)
+            tmf.init(composite)
+            tmf.trustManagers[0] as X509TrustManager
+        } catch (_: Throwable) {
+            defaultTrustManager()
+        }
     }
 
-    private fun defaultTrustManager(): X509TrustManager =
-        TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-            .apply { init(null as KeyStore?) }
-            .trustManagers
-            .filterIsInstance<X509TrustManager>()
-            .first()
+    private fun defaultTrustManager(): X509TrustManager {
+        val alg = TrustManagerFactory.getDefaultAlgorithm()
+        val tmf = TrustManagerFactory.getInstance(alg)
+        tmf.init(null as KeyStore?)
+        return tmf.trustManagers[0] as X509TrustManager
+    }
 }
