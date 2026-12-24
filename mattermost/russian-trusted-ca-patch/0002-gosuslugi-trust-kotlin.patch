@@ -1,5 +1,5 @@
---- a/node_modules/@mattermost/react-native-network-client/android/src/main/java/com/mattermost/networkclient/helpers/TrustManagerHelper.kt	2026-12-24 13:22:21
-+++ b/node_modules/@mattermost/react-native-network-client/android/src/main/java/com/mattermost/networkclient/helpers/TrustManagerHelper.kt	2026-12-24 13:22:21
+--- a/node_modules/@mattermost/react-native-network-client/android/src/main/java/com/mattermost/networkclient/helpers/TrustManagerHelper.kt	2026-12-24 13:34:48
++++ b/node_modules/@mattermost/react-native-network-client/android/src/main/java/com/mattermost/networkclient/helpers/TrustManagerHelper.kt	2026-12-24 13:34:48
 @@ -1,7 +1,9 @@
  package com.mattermost.networkclient.helpers
  
@@ -177,20 +177,6 @@
  
      fun buildKeyManagers(
 
-diff --git a/android/app/build.gradle b/android/app/build.gradle
-index 9e5286e..ee6f781 100644
---- a/android/app/build.gradle
-+++ b/android/app/build.gradle
-@@ -280,3 +280,9 @@ tasks.register('copyDownloadableDepsToLibs', Copy) {
- }
- 
- apply plugin: 'com.google.gms.google-services'
-+
-+android {
-+    packagingOptions {
-+        pickFirst 'lib/*/libworklets.so'
-+    }
-+}
 diff --git a/android/app/src/main/res/xml/network_security_config.xml b/android/app/src/main/res/xml/network_security_config.xml
 index 51a8dcd..fe91b47 100644
 --- a/android/app/src/main/res/xml/network_security_config.xml
